@@ -15,6 +15,6 @@
    ============================================================================ */
 
 window.WC_CONFIG = {
-  SUPABASE_URL: 'https://YOUR-PROJECT.supabase.co',
-  SUPABASE_ANON: 'YOUR-ANON-PUBLIC-KEY'
+  SUPABASE_URL: 'https://xrmvuygxmzfueowqiywx.supabase.co',
+  SUPABASE_ANON: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InhybXZ1eWd4bXpmdWVvd3FpeXd4Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTg2OTMwNzcsImV4cCI6MjExNDI2OTA3N30.yjS9f6oZF_ujnST6FUJKy6gaBCtEVp7b8XUY3QOcOf8'
 };

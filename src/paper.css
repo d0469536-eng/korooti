@@ -266,3 +266,44 @@ body.role-cashier .tabbar .inner{grid-template-columns:repeat(3,1fr)!important}
 /* ---- public customer card ---- */
 body.public-view .tabbar,body.public-view .top{display:none!important}
 body.public-view .screen-pad{padding-top:16px;padding-bottom:24px}
+body.role-cashier .tile[data-screen="messages"]{display:none!important}
+
+/* ---- desktop: side menu and a wide working area (phones keep the layout above) ---- */
+@media (min-width:960px){
+  body{padding-bottom:0;padding-inline-start:236px}
+  body.is-auth,body.public-view{padding-inline-start:0}
+  .wrap{max-width:1120px;padding-inline:32px}
+  .top .wrap{height:68px}
+  .wm .wmt{display:flex}
+  .screen-pad{padding:28px 32px 56px}
+  .hero-band{margin:0 0 18px;border-radius:22px;padding:20px 24px}
+
+  .tabbar{top:0;bottom:0;inset-inline-start:0;inset-inline-end:auto;width:236px;border-radius:0;border-inline-end:1px solid var(--line);padding:20px 12px;overflow:auto}
+  .tabbar .inner,body.role-cashier .tabbar .inner{max-width:none;display:flex!important;flex-direction:column;gap:6px;padding:0}
+  .tabbar .tab,.tabbar .tab.tab-cta{display:flex;flex-direction:row;justify-content:flex-start;align-items:center;gap:12px;width:100%;min-height:48px;padding:8px 14px;border-radius:14px;font-size:15px;text-align:start}
+  .tabbar .tab.active{background:var(--surface-3)}
+  .tabbar .tab svg{width:22px;height:22px}
+  .tabbar .tab-cta .cta-circle{width:34px;height:34px;margin:0;border:0}
+  .tabbar .tab-cta .cta-circle svg{width:19px;height:19px}
+
+  .screen-pad .clist{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:14px;align-items:start}
+  .screen-pad .screen .ccard{margin-bottom:0!important}
+  .screen-pad .tiles{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .screen-pad .card[style*="padding:6px"]{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;align-items:start}
+  .screen-pad .card[style*="padding:6px"] .mrow{margin:0}
+
+  /* single-column tasks stay readable in the middle */
+  body[data-screen="cashier"] .screen,body[data-screen="card"] .screen,body[data-screen="messages"] .screen{max-width:620px;margin:0 auto}
+  body.public-view .screen{max-width:420px;margin:0 auto}
+  body[data-screen="edit"] .screen{display:grid;grid-template-columns:360px minmax(0,1fr);gap:0 28px;align-items:start}
+  body[data-screen="edit"] .screen .page-h,body[data-screen="edit"] .screen .page-s{grid-column:1/-1}
+  body[data-screen="edit"] .screen .settings{margin-top:0!important}
+
+  .sheet .pn{left:50%;right:auto;bottom:auto;top:50%;transform:translate(-50%,-50%);width:460px;border-radius:24px}
+  .sheet .hnd{display:none}
+  .toast{bottom:32px}
+  #undoBar{left:auto;right:auto;inset-inline-end:32px;bottom:28px;width:380px}
+  #undoBar~.toast,body:has(#undoBar) .toast{bottom:100px}
+  .scan video{object-fit:contain}
+  .preview .stamps{display:flex;gap:8px;flex-wrap:wrap}.preview .stamp{width:48px;height:48px;flex:none}
+}
