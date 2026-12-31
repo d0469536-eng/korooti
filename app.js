@@ -180,7 +180,7 @@
     if (sb) return sb;
     var c = cloudConfig();
     if (!window.supabase || c.url.indexOf('YOUR-PROJECT') === 0) return null;
-    sb = window.supabase.createClient(c.url, c.key, {
+    sb = window.WC_SB = window.supabase.createClient(c.url, c.key, {
       auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: false }
     });
     return sb;
@@ -954,7 +954,8 @@
         cardList().map(function (c) { return '<option value="' + c.id + '"' + (m.toId === c.id ? ' selected' : '') + '>' + esc(c.name) + '</option>'; }).join('') +
         '</select></label>' +
         '<button class="btn primary" data-action="send-msg" style="margin-top:6px">إرسال الرسالة</button>' +
-        '<p class="hint">يفتح واتساب أو قائمة المشاركة والرسالة جاهزة. لا تُرسل أي رسالة دون موافقتك.</p>';
+        '<button class="btn soft" data-action="send-push" style="margin-top:8px">إرسال كإشعار على الهاتف</button>' +
+        '<p class="hint">يصل الإشعار لمن فعّل الإشعارات فقط. زر الرسالة يفتح واتساب أو قائمة المشاركة والرسالة جاهزة. لا تُرسل أي رسالة دون موافقتك.</p>';
     }
     return '<div class="page-h"><h2>الرسائل</h2></div>' +
       '<div class="mtabs">' + tabs.map(function (t) {
@@ -1098,6 +1099,8 @@
       ['card', 'عميل جديد', 'إنشاء بطاقة وإرسال رابطها', cardSvg(18)],
       ['share', 'مشاركة رابط النشاط', 'أرسل الرابط للعملاء', shareSvg(18)],
       ['backup', 'نسخة احتياطية', 'تنزيل بيانات العملاء بصيغة Excel', shareSvg(18)],
+      ['notify', 'الإشعارات', 'تفعيل تنبيهات الهاتف على هذا الجهاز', clockSvg(18)],
+      ['install', 'تثبيت التطبيق', 'أضف كروتي إلى الشاشة الرئيسية', cardSvg(18)],
       ['logout', 'تسجيل الخروج', 'الخروج من الحساب على هذا الجهاز', logoutSvg(18)],
       ['restore', 'استرجاع النسخة', 'يضيف العملاء الناقصين فقط', clockSvg(18)],
       ['support', 'مساعدة', 'تواصل معنا عبر واتساب', waSvg(18)]
@@ -1340,8 +1343,8 @@
     render();
   }
 
-  var WRITES = ['redeem-one', 'new-code', 'remove-staff', 'create', 'stamp', 'redeem', 'stamp-one', 'save-cust', 'del-cust', 'save-shop', 'clear-photo', 'send-msg'];
-  var OWNER_ONLY = ['save-shop', 'clear-photo', 'save-cust', 'del-cust', 'send-msg', 'new-code', 'remove-staff'];
+  var WRITES = ['send-push', 'redeem-one', 'new-code', 'remove-staff', 'create', 'stamp', 'redeem', 'stamp-one', 'save-cust', 'del-cust', 'save-shop', 'clear-photo', 'send-msg'];
+  var OWNER_ONLY = ['send-push', 'save-shop', 'clear-photo', 'save-cust', 'del-cust', 'send-msg', 'new-code', 'remove-staff'];
   function canWrite() { return !!state.user; }
 
   document.addEventListener('click', function (ev) {
@@ -1526,6 +1529,20 @@
       if (action === 'add-name') {
         state.messages.text = (state.messages.text || '') + ' {اسم}';
         render();
+        return;
+      }
+      if (action === 'send-push') {
+        var body = (($('msgText') || {}).value || '').trim();
+        var cid = (($('msgTo') || {}).value || '') || null;
+        if (body.length < 3) { toast('اكتب الرسالة أولًا'); return; }
+        var name = cid ? (state.cards[cid] || {}).name : 'كل العملاء';
+        body = body.replace(/\{اسم\}/g, cid ? name : '').slice(0, 300);
+        sb.from('messages').insert({ shop_id: state.shopId, body: body, recipient: name, by_user: state.user.id, push: true, card_id: cid }).then(function (r) {
+          if (r.error) { toast(r.error.message); return; }
+          state.messages.sent = (state.messages.sent || []).concat([{ t: new Date().toISOString(), text: body, to: name }]).slice(-50);
+          state.messages.tab = 'sent'; state.messages.text = ''; saveCache(); render();
+          toast('تم إرسال الإشعار');
+        });
         return;
       }
       if (action === 'send-msg') {
