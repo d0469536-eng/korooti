@@ -8,6 +8,8 @@
   var supported = 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
   var secret = location.hash.indexOf('#c=') === 0 ? location.hash.slice(3) : null;
   var deferred = null, synced = false;
+  // المتصفح الداخلي (تليجرام، فيسبوك، انستجرام...) لا يسمح بالتثبيت ولا بالإشعارات
+  var inApp = !!window.TelegramWebviewProxy || /; wv\)|Telegram|FBAN|FBAV|Instagram|Line\//i.test(ua);
   // بدون manifest على صفحة البطاقة، فيحفظ الآيفون رابط البطاقة نفسه على الشاشة الرئيسية
   if (secret) { var m = document.querySelector('link[rel=manifest]'); if (m) m.remove(); }
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(function () {});
@@ -67,9 +69,25 @@
     document.body.appendChild(d);
   }
   function tip(t) { box('tip', 'تثبيت كروتي', t, 'حسنًا', close); }
+  function copyLink() {
+    var manual = function () { tip('من قائمة ⋮ أو زر المشاركة اختر «فتح في المتصفح».'); };
+    if (!navigator.clipboard) return manual();
+    navigator.clipboard.writeText(location.href).then(function () {
+      close(); say('تم نسخ الرابط، الصقه في ' + (ios ? 'Safari' : 'Chrome'));
+    }, manual);
+  }
+  function openOutside() {
+    set('wc_later_install', Date.now());
+    // رابط البطاقة فيه # فيضيع داخل intent، لذلك ننسخه
+    if (ios || secret) return copyLink();
+    location.href = 'intent://' + location.host + location.pathname + location.search + '#Intent;scheme=https;package=com.android.chrome;end';
+    setTimeout(function () { if (!document.hidden) copyLink(); }, 1500);
+  }
   function install() {
     if (app) return say('التطبيق مثبت بالفعل');
+    if (inApp) return openOutside();
     if (deferred) { var p = deferred; deferred = null; close(); return p.prompt(); }
+    set('wc_later_install', Date.now());
     tip(ios ? 'من Safari اضغط زر المشاركة ثم «إضافة إلى الشاشة الرئيسية».' : 'من قائمة المتصفح اختر «تثبيت التطبيق» أو «إضافة إلى الشاشة الرئيسية».');
   }
   window.addEventListener('beforeinstallprompt', function (e) { if (mobile) { e.preventDefault(); deferred = e; } });
@@ -94,8 +112,9 @@
     var ok = canPush();
     if (ok && !synced && supported && get(flag()) && Notification.permission === 'granted') { synced = true; subscribe().catch(function () { synced = false; }); }
     if (document.getElementById('pwaBox')) return;
-    if (mobile && !app && (deferred || ios) && !snoozed('install') && (ok || secret)) {
-      box('install', 'ثبّت تطبيق كروتي', 'افتحه من الشاشة الرئيسية كأي تطبيق', 'تثبيت', install);
+    var guest = !secret && document.body.classList.contains('public-view');
+    if (mobile && !app && !guest && !snoozed('install') && (deferred || ios || inApp || !ok)) {
+      box('install', 'ثبّت تطبيق كروتي', inApp ? 'افتح الرابط في ' + (ios ? 'Safari' : 'Chrome') + ' أولًا ثم ثبّته' : 'افتحه من الشاشة الرئيسية كأي تطبيق', inApp ? (ios ? 'نسخ الرابط' : 'فتح') : 'تثبيت', install);
     } else if (ok && supported && !(ios && !app) && Notification.permission !== 'denied' && !get(flag()) && !snoozed('push')) {
       box('push', 'فعّل الإشعارات', secret ? 'يصلك تنبيه بأختامك وهديتك' : 'يصلك تنبيه بالعملاء الجدد والهدايا المستحقة', 'تفعيل', enable);
     }
