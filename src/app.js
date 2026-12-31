@@ -331,6 +331,15 @@
         '<div class="auth-msg">' + esc(msg || '') + '</div>' +
         '<button class="btn primary" data-auth="signup">إنشاء الحساب</button>' +
         '<div class="auth-alt">لديك حساب؟ <button class="link" data-auth="to-login">دخول</button></div>';
+    } else if (mode === 'newshop') {
+      box = '<h1 class="auth-h">أكمل إعداد نشاطك</h1>' +
+        '<p class="auth-s">تم تسجيل الدخول. أدخل اسم النشاط لإنشاء بطاقة العملاء.</p>' +
+        '<label class="field"><span>اسم النشاط</span><input id="auShop" placeholder="اسم متجرك أو نشاطك"></label>' +
+        '<label class="field"><span>رمز الدولة (اختياري)</span><input id="auDial" inputmode="numeric" dir="ltr" placeholder="218"></label>' +
+        '<div class="auth-msg">' + esc(msg || '') + '</div>' +
+        '<button class="btn primary" data-auth="newshop">إنشاء النشاط</button>' +
+        '<div class="auth-alt">كاشير لدى نشاط قائم؟ <button class="link" data-auth="to-join">الانضمام برمز النشاط</button></div>' +
+        '<div class="auth-alt"><button class="link" data-action="logout">تسجيل الخروج</button></div>';
     } else {
       box = '<h1 class="auth-h">انضم لفريق العمل</h1>' +
         '<p class="auth-s">احصل على رمز النشاط من صاحبه، ثم سجّل بياناتك.</p>' +
@@ -347,6 +356,16 @@
 
   function authVal(id) { var el = $(id); return el ? el.value.trim() : ''; }
 
+  async function createShop(name, dial) {
+    var mk = await sb.rpc('create_shop', { p_name: name });
+    if (mk.error) return mk.error.message;
+    if (dial && mk.data) await sb.from('shops').update({ dial_code: dial }).eq('id', mk.data.id);
+    return '';
+  }
+  function signUpWith(email, pass, data) {
+    return sb.auth.signUp({ email: email, password: pass, options: { data: data, emailRedirectTo: location.origin + location.pathname } });
+  }
+
   async function doAuth(kind) {
     initCloud();
     if (!sb) { renderAuth(state.authMode || 'login', 'الإعداد غير مكتمل: رابط Supabase والمفتاح غير موجودين'); return; }
@@ -357,26 +376,33 @@
       await afterLogin(true);
       return;
     }
+    if (kind === 'newshop') {
+      var name = authVal('auShop');
+      if (name.length < 2) { renderAuth('newshop', 'أدخل اسم النشاط'); return; }
+      var err = await createShop(name, cleanDial(authVal('auDial')));
+      if (err) { renderAuth('newshop', err); return; }
+      await afterLogin(true);
+      return;
+    }
     if (kind === 'signup') {
       var shopName = authVal('auShop');
       if (shopName.length < 2) { renderAuth('signup', 'أدخل اسم النشاط'); return; }
       var dial = cleanDial(authVal('auDial'));
-      var su = await sb.auth.signUp({ email: email, password: pass });
+      var su = await signUpWith(email, pass, { shop_name: shopName, dial_code: dial });
       if (su.error) { renderAuth('signup', su.error.message); return; }
       if (!su.data.session) { renderAuth('login', 'تم إنشاء الحساب. فعّل بريدك ثم سجّل الدخول'); return; }
-      var mk = await sb.rpc('create_shop', { p_name: shopName });
-      if (mk.error) { renderAuth('signup', mk.error.message); return; }
-      if (dial) await sb.from('shops').update({ dial_code: dial }).eq('id', mk.data.id);
+      var made = await createShop(shopName, dial);
+      if (made) { renderAuth('newshop', made); return; }
       await afterLogin(true);
       return;
     }
     if (kind === 'join') {
       var code = authVal('auCode');
-      var su2 = await sb.auth.signUp({ email: email, password: pass });
+      var su2 = await signUpWith(email, pass, { join_code: code });
       if (su2.error && String(su2.error.message).indexOf('already') < 0) { renderAuth('join', su2.error.message); return; }
       if (!su2.data.session) {
         var li = await sb.auth.signInWithPassword({ email: email, password: pass });
-        if (li.error) { renderAuth('join', 'الحساب موجود. سجّل الدخول'); return; }
+        if (li.error) { renderAuth('login', 'فعّل بريدك الإلكتروني من الرسالة المرسلة ثم سجّل الدخول'); return; }
       }
       var jn = await sb.rpc('join_shop', { p_code: code });
       if (jn.error) { renderAuth('join', jn.error.message); return; }
@@ -409,7 +435,23 @@
     }
     var st = await sb.from('staff').select('shop_id, role').eq('user_id', state.user.id).limit(1).maybeSingle();
     if (st.error) { renderAuth('login', st.error.message); return; }
-    if (!st.data) { document.body.classList.add('is-auth'); renderAuth('join', 'أدخل رمز النشاط للانضمام'); return; }
+    var meta = state.user.user_metadata || {};
+    if (!st.data) {
+      // أول دخول بعد تفعيل البريد: نكمّل ما اختاره وقت التسجيل
+      document.body.classList.add('is-auth');
+      if (meta.join_code) {
+        var jr = await sb.rpc('join_shop', { p_code: meta.join_code });
+        await sb.auth.updateUser({ data: { join_code: null } });
+        if (jr.error) { renderAuth('join', jr.error.message); return; }
+      } else if (meta.shop_name) {
+        var bad = await createShop(meta.shop_name, meta.dial_code);
+        if (bad) { renderAuth('newshop', bad); return; }
+      } else { renderAuth('newshop'); return; }
+      await afterLogin(false);
+      return;
+    }
+    // لا يبقى رمز الانضمام محفوظًا، حتى لا يعود كاشير محذوف تلقائيًا
+    if (meta.join_code) await sb.auth.updateUser({ data: { join_code: null } });
     state.shopId = st.data.shop_id;
     state.role = st.data.role;
     document.body.classList.remove('is-auth');
